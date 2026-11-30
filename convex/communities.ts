@@ -20,6 +20,7 @@ import {
   removeMember,
   type Ctx,
 } from "./lib/community";
+import { extraOwnedCommunities } from "./lib/rewards";
 import { ALLOWED_ICON_TYPES, CATEGORIES, LIMITS, categoryValidator, visibilityValidator } from "./lib/constants";
 
 const DAY = 86_400_000;
@@ -275,12 +276,14 @@ export const create = mutation({
     const slug = cleanSlug(args.slug);
     const description = cleanDescription(args.description);
 
+    // Base allowance + slots earned through referral milestones
+    const cap = LIMITS.maxOwnedCommunities + (await extraOwnedCommunities(ctx, me._id));
     const owned = await ctx.db
       .query("communities")
       .withIndex("by_owner", (q) => q.eq("ownerId", me._id))
-      .take(LIMITS.maxOwnedCommunities + 1);
-    if (owned.filter((c) => c.status === "active").length >= LIMITS.maxOwnedCommunities) {
-      fail("LIMIT", `You can own up to ${LIMITS.maxOwnedCommunities} communities.`);
+      .take(cap + 1);
+    if (owned.filter((c) => c.status === "active").length >= cap) {
+      fail("LIMIT", `You can own up to ${cap} communities.`);
     }
 
     // Mutations are transactional, so this check-then-insert can't race

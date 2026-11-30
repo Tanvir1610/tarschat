@@ -16,7 +16,7 @@ export function UserListItem({ user, currentUser, onConversationCreated }: UserL
       <Avatar user={user} size="md" showOnlineStatus />
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium text-fg">{user.name}</p>
-        <p className="truncate text-xs text-muted">{user.bio || user.email}</p>
+        <p className="truncate text-xs text-muted">{user.username ? `@${user.username}` : user.bio || "TarsChat member"}</p>
       </div>
       <ChatRequestButton currentUser={currentUser} otherUser={user} onConversationCreated={onConversationCreated} />
     </div>

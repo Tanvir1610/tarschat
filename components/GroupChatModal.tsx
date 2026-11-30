@@ -123,7 +123,7 @@ export function GroupChatModal({ currentUser, onClose, onCreated }: GroupChatMod
                   <Avatar user={user} size="sm" showOnlineStatus />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium text-fg">{user.name}</p>
-                    <p className="truncate text-xs text-muted">{user.email}</p>
+                    <p className="truncate text-xs text-muted">{user.username ? `@${user.username}` : ""}</p>
                   </div>
                   <span
                     className={cn(

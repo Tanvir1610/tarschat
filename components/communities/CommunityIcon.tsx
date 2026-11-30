@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 
 const fills = [
   "from-blue-500 to-indigo-600",
-  "from-violet-500 to-purple-600",
+  "from-purple-500 to-fuchsia-700",
   "from-emerald-500 to-teal-600",
   "from-orange-500 to-rose-600",
   "from-pink-500 to-fuchsia-600",

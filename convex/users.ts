@@ -64,7 +64,8 @@ export const getAllUsers = query({
   args: { currentClerkId: v.string() },
   handler: async (ctx, { currentClerkId }) => {
     const allUsers = await ctx.db.query("users").collect();
-    return allUsers.filter((u) => u.clerkId !== currentClerkId);
+    // Other people's email addresses never leave the server
+    return allUsers.filter((u) => u.clerkId !== currentClerkId).map((u) => ({ ...u, email: "" }));
   },
 });
 
@@ -74,10 +75,9 @@ export const searchUsers = query({
   handler: async (ctx, { query, currentClerkId }) => {
     const allUsers = await ctx.db.query("users").collect();
     const q = query.toLowerCase();
-    return allUsers.filter(
-      (u) =>
-        u.clerkId !== currentClerkId && u.name.toLowerCase().includes(q)
-    );
+    return allUsers
+      .filter((u) => u.clerkId !== currentClerkId && u.name.toLowerCase().includes(q))
+      .map((u) => ({ ...u, email: "" })); // never expose other people's email addresses
   },
 });
 
@@ -107,6 +107,10 @@ export const ensureUser = mutation({
     imageUrl: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
+    // A signed-in caller may only create/refresh THEIR OWN account (blocks squatting on someone else's Clerk id)
+    const identity = await ctx.auth.getUserIdentity();
+    if (identity && identity.subject !== args.clerkId) throw new Error("Not allowed");
+
     const existing = await ctx.db
       .query("users")
       .withIndex("by_clerk_id", (q) => q.eq("clerkId", args.clerkId))
@@ -126,37 +130,5 @@ export const ensureUser = mutation({
         name: args.name,
       });
     }
-  },
-});
-
-// Update the signed-in user's editable profile fields
-export const updateProfile = mutation({
-  args: {
-    userId: v.id("users"),
-    name: v.optional(v.string()),
-    bio: v.optional(v.string()),
-    imageUrl: v.optional(v.string()),
-  },
-  handler: async (ctx, { userId, name, bio, imageUrl }) => {
-    const user = await ctx.db.get(userId);
-    if (!user) throw new Error("User not found");
-
-    const patch: { name?: string; bio?: string; imageUrl?: string } = {};
-
-    if (name !== undefined) {
-      const trimmed = name.trim();
-      if (trimmed.length < 1 || trimmed.length > 50) {
-        throw new Error("Name must be between 1 and 50 characters");
-      }
-      patch.name = trimmed;
-    }
-    if (bio !== undefined) {
-      const trimmed = bio.trim();
-      if (trimmed.length > 160) throw new Error("Bio must be 160 characters or fewer");
-      patch.bio = trimmed;
-    }
-    if (imageUrl !== undefined) patch.imageUrl = imageUrl;
-
-    await ctx.db.patch(userId, patch);
   },
 });

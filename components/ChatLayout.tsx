@@ -15,6 +15,12 @@ import { CommunitySidebar, InvitationsModal } from "./communities/CommunitySideb
 import { CommunitiesMain, type CommunityRoute } from "./communities/CommunitiesMain";
 import { CommunityCreateModal } from "./communities/CommunityCreateModal";
 import { JoinInviteModal } from "./communities/JoinInviteModal";
+import { GrowthSidebar, type GrowthRoute } from "./growth/GrowthSidebar";
+import { ReferralDashboard } from "./growth/ReferralDashboard";
+import { MyTarsIdPanel } from "./growth/MyTarsIdPanel";
+import { FindPeoplePanel } from "./growth/FindPeoplePanel";
+import { ReferralRunner } from "./growth/ReferralRunner";
+import { UsernameClaimModal } from "./growth/UsernameClaim";
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import { useNewMessageNotifier, useNotificationPrefs } from "@/hooks/useDesktopNotifications";
 import { cn } from "@/lib/utils";
@@ -34,6 +40,12 @@ export function ChatLayout({ clerkId }: ChatLayoutProps) {
   const [showInvites, setShowInvites] = useState(false);
   const [joinCode, setJoinCode] = useState<string | null>(null);
   const { isAuthenticated } = useConvexAuth();
+
+  // Tars ID & Invite Friends
+  const [growthRoute, setGrowthRoute] = useState<GrowthRoute>("invite");
+  const [claimDismissed, setClaimDismissed] = useState(false);
+  // The claim dialog must outlive the moment the username is saved (its success step is shown afterwards)
+  const [claimSession, setClaimSession] = useState(false);
 
   const currentUser = useQuery(api.users.getCurrentUser, { clerkId });
   const conversations = useQuery(
@@ -62,6 +74,22 @@ export function ChatLayout({ clerkId }: ChatLayoutProps) {
     [showMobileChat]
   );
 
+  const openConversationFromGrowth = useCallback(
+    (id: Id<"conversations">) => {
+      setSection("chats");
+      handleSelectConversation(id);
+    },
+    [handleSelectConversation]
+  );
+
+  const openGrowth = useCallback((r: GrowthRoute) => {
+    setGrowthRoute(r);
+    if (!showMobileChat && window.matchMedia("(max-width: 767px)").matches) {
+      window.history.pushState({ chat: true }, "");
+    }
+    setShowMobileChat(true);
+  }, [showMobileChat]);
+
   const openRoute = useCallback((r: CommunityRoute) => {
     setRoute(r);
     if (!showMobileChat && window.matchMedia("(max-width: 767px)").matches) {
@@ -75,12 +103,26 @@ export function ChatLayout({ clerkId }: ChatLayoutProps) {
     setShowMobileChat(false);
   }, []);
 
-  // /?invite=CODE → open the join dialog in Communities, then tidy the URL
+  // Deep links:  /?invite=CODE (community invite) · /?chat=<conversationId> · /?open=invite|myid|find
   useEffect(() => {
-    const code = new URLSearchParams(window.location.search).get("invite");
-    if (!code) return;
-    setSection("communities");
-    setJoinCode(code);
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get("invite");
+    const chat = params.get("chat");
+    const open = params.get("open");
+    if (!code && !chat && !open) return;
+    if (code) {
+      setSection("communities");
+      setJoinCode(code);
+    }
+    if (chat) {
+      setSelectedConversationId(chat as Id<"conversations">);
+      setShowMobileChat(true);
+    }
+    if (open === "invite" || open === "myid" || open === "find") {
+      setSection("invite");
+      setGrowthRoute(open);
+      setShowMobileChat(true);
+    }
     window.history.replaceState(window.history.state, "", window.location.pathname);
   }, []);
 
@@ -100,6 +142,11 @@ export function ChatLayout({ clerkId }: ChatLayoutProps) {
   useEffect(() => {
     document.title = `${unreadConversations > 0 ? `(${unreadConversations}) ` : ""}TarsChat — Real-time Messaging`;
   }, [unreadConversations]);
+
+  const needsTarsId = !!currentUser && !currentUser.username;
+  useEffect(() => {
+    if (isAuthenticated && needsTarsId && !claimDismissed) setClaimSession(true);
+  }, [isAuthenticated, needsTarsId, claimDismissed]);
 
   if (!currentUser) return null;
 
@@ -131,6 +178,13 @@ export function ChatLayout({ clerkId }: ChatLayoutProps) {
                 onSelectConversation={handleSelectConversation}
                 notifications={notifications}
               />
+            ) : section === "invite" ? (
+              <>
+                <CommunitiesGate compact>
+                  <GrowthSidebar route={growthRoute} onOpen={openGrowth} />
+                </CommunitiesGate>
+                <ProfileFooter currentUser={currentUser} notifications={notifications} />
+              </>
             ) : (
               <>
                 <CommunitiesGate compact>
@@ -158,7 +212,17 @@ export function ChatLayout({ clerkId }: ChatLayoutProps) {
             showMobileChat ? "visible translate-x-0" : "invisible translate-x-full"
           )}
         >
-          {section === "communities" ? (
+          {section === "invite" ? (
+            <CommunitiesGate>
+              {growthRoute === "invite" ? (
+                <ReferralDashboard onBack={handleBack} onClaim={() => setClaimSession(true)} />
+              ) : growthRoute === "myid" ? (
+                <MyTarsIdPanel onBack={handleBack} email={currentUser.email} />
+              ) : (
+                <FindPeoplePanel onBack={handleBack} onOpenConversation={openConversationFromGrowth} />
+              )}
+            </CommunitiesGate>
+          ) : section === "communities" ? (
             <CommunitiesGate>
               <CommunitiesMain
                 route={route}
@@ -190,6 +254,15 @@ export function ChatLayout({ clerkId }: ChatLayoutProps) {
         </main>
       </div>
 
+      {isAuthenticated && <ReferralRunner />}
+      {isAuthenticated && claimSession && (
+        <UsernameClaimModal
+          name={currentUser.name}
+          email={currentUser.email}
+          onClose={() => { setClaimDismissed(true); setClaimSession(false); }}
+          onInvite={() => { setSection("invite"); openGrowth("invite"); }}
+        />
+      )}
       {showCreate && (
         <CommunityCreateModal
           onClose={() => setShowCreate(false)}

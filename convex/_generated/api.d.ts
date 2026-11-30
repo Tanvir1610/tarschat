@@ -20,8 +20,13 @@ import type * as favorites from "../favorites.js";
 import type * as http from "../http.js";
 import type * as lib_community from "../lib/community.js";
 import type * as lib_constants from "../lib/constants.js";
+import type * as lib_referralConfig from "../lib/referralConfig.js";
+import type * as lib_rewards from "../lib/rewards.js";
+import type * as lib_tarsid from "../lib/tarsid.js";
 import type * as messages from "../messages.js";
 import type * as moderation from "../moderation.js";
+import type * as profiles from "../profiles.js";
+import type * as referrals from "../referrals.js";
 import type * as typing from "../typing.js";
 import type * as users from "../users.js";
 
@@ -44,8 +49,13 @@ declare const fullApi: ApiFromModules<{
   http: typeof http;
   "lib/community": typeof lib_community;
   "lib/constants": typeof lib_constants;
+  "lib/referralConfig": typeof lib_referralConfig;
+  "lib/rewards": typeof lib_rewards;
+  "lib/tarsid": typeof lib_tarsid;
   messages: typeof messages;
   moderation: typeof moderation;
+  profiles: typeof profiles;
+  referrals: typeof referrals;
   typing: typeof typing;
   users: typeof users;
 }>;

@@ -5,7 +5,8 @@ import { useMutation } from "convex/react";
 import { useClerk, useUser } from "@clerk/nextjs";
 import { api } from "@/convex/_generated/api";
 import { Doc } from "@/convex/_generated/dataModel";
-import { ExternalLink, Mail, UserRound } from "lucide-react";
+import { AtSign, ExternalLink, UserRound } from "lucide-react";
+import Link from "next/link";
 import { Avatar } from "./Avatar";
 import { Modal, Spinner, errorMessage, useToast } from "./ui";
 import { cn, formatLastSeen } from "@/lib/utils";
@@ -59,10 +60,13 @@ function ReadOnlyProfile({ user, onClose }: { user: Doc<"users">; onClose: () =>
           <p className={cn("mt-4 max-w-xs text-sm leading-relaxed", user.bio ? "text-fg" : "italic text-muted")}>
             {user.bio || "No bio yet."}
           </p>
-          <div className="mt-5 flex w-full items-center gap-3 rounded-xl bg-subtle px-4 py-3 text-left">
-            <Mail className="h-4 w-4 shrink-0 text-muted" />
-            <span className="min-w-0 truncate text-sm text-fg">{user.email}</span>
-          </div>
+          {user.username ? (
+            <Link href={`/u/${user.username}`} className="mt-5 flex w-full items-center gap-3 rounded-xl bg-subtle px-4 py-3 text-left transition hover:bg-line/60">
+              <AtSign className="h-4 w-4 shrink-0 text-accent" />
+              <span className="min-w-0 flex-1 truncate text-sm font-medium text-fg">{user.username}</span>
+              <span className="text-xs text-muted">View profile</span>
+            </Link>
+          ) : null}
         </div>
       </div>
     </Modal>
@@ -72,7 +76,7 @@ function ReadOnlyProfile({ user, onClose }: { user: Doc<"users">; onClose: () =>
 function EditableProfile({ user, onClose }: { user: Doc<"users">; onClose: () => void }) {
   const { user: clerkUser } = useUser();
   const { openUserProfile } = useClerk();
-  const updateProfile = useMutation(api.users.updateProfile);
+  const updateProfile = useMutation(api.profiles.updateProfile);
   const toast = useToast();
 
   const [name, setName] = useState(user.name);
@@ -92,13 +96,10 @@ function EditableProfile({ user, onClose }: { user: Doc<"users">; onClose: () =>
     setError(null);
     try {
       await updateProfile({
-        userId: user._id,
         name: name.trim(),
         bio: bio.trim(),
-        // Pull in a photo changed through Clerk's account manager
-        ...(clerkUser?.imageUrl && clerkUser.imageUrl !== user.imageUrl
-          ? { imageUrl: clerkUser.imageUrl }
-          : {}),
+        // Pull in a photo changed through Clerk's account manager (the URL comes from the verified token)
+        ...(clerkUser?.imageUrl && clerkUser.imageUrl !== user.imageUrl ? { syncPhoto: true } : {}),
       });
       toast("Profile updated");
       onClose();
@@ -178,10 +179,10 @@ function EditableProfile({ user, onClose }: { user: Doc<"users">; onClose: () =>
         </div>
 
         <div>
-          <p className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-muted">Email</p>
+          <p className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-muted">Tars ID</p>
           <div className="flex items-center gap-3 rounded-xl bg-subtle px-3.5 py-2.5 text-sm text-muted">
-            <Mail className="h-4 w-4 shrink-0" />
-            <span className="truncate">{user.email}</span>
+            <AtSign className="h-4 w-4 shrink-0" />
+            <span className="truncate">{user.username ?? "Not chosen yet — open Invite → My Tars ID"}</span>
           </div>
         </div>
 

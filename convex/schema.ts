@@ -1,5 +1,6 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
+import { rewardValidator } from "./lib/referralConfig";
 import { categoryValidator, reportReasonValidator, roleValidator, visibilityValidator } from "./lib/constants";
 
 export default defineSchema({
@@ -12,7 +13,13 @@ export default defineSchema({
     bio: v.optional(v.string()),
     isOnline: v.boolean(),
     lastSeen: v.number(),
+    // Tars ID
+    username: v.optional(v.string()), // lowercase, unique, immutable once claimed
+    usernameClaimedAt: v.optional(v.number()),
+    searchable: v.optional(v.boolean()), // appear in Tars ID search results (default true)
+    profileVisibility: v.optional(v.union(v.literal("public"), v.literal("members"))), // default public
   })
+    .index("by_username", ["username"])
     .index("by_clerk_id", ["clerkId"])
     .index("by_email", ["email"])
     .searchIndex("search_name", { searchField: "name" }),
@@ -70,7 +77,9 @@ export default defineSchema({
         })
       )
     ),
-  }).index("by_conversation", ["conversationId"]),
+  })
+    .index("by_conversation", ["conversationId"])
+    .index("by_sender", ["senderId"]),
 
   // Track read status per user per conversation
   readReceipts: defineTable({
@@ -169,6 +178,7 @@ export default defineSchema({
     deletedBy: v.optional(v.id("users")),
   })
     .index("by_channel", ["channelId"])
+    .index("by_sender", ["senderId"])
     .index("by_community", ["communityId"])
     .index("by_community_sender", ["communityId", "senderId"]),
 
@@ -212,4 +222,36 @@ export default defineSchema({
   })
     .index("by_blocker", ["blockerId"])
     .index("by_blocker_blocked", ["blockerId", "blockedId"]),
+
+  // ───────── Referrals (Invite Friends) ─────────
+  // One row per referred user, created once from the referred user's OWN authenticated call. Immutable attribution.
+  referrals: defineTable({
+    referrerId: v.id("users"),
+    referredUserId: v.id("users"),
+    code: v.string(), // the Tars ID that was used
+    status: v.union(v.literal("pending"), v.literal("qualified"), v.literal("rejected")),
+    rejectReason: v.optional(v.string()), // internal only — never sent to clients
+    qualifiedAt: v.optional(v.number()),
+  })
+    .index("by_referrer", ["referrerId", "status"])
+    .index("by_referred", ["referredUserId"]),
+
+  // Rewards granted for milestones (unique per user + milestone)
+  referralRewards: defineTable({
+    userId: v.id("users"),
+    milestoneId: v.string(),
+    grantedAt: v.number(),
+    reward: rewardValidator,
+  })
+    .index("by_user", ["userId"])
+    .index("by_user_milestone", ["userId", "milestoneId"]),
+
+  // Hashed email / device keys used only for duplicate-account detection
+  identityKeys: defineTable({
+    userId: v.id("users"),
+    kind: v.union(v.literal("email"), v.literal("device")),
+    key: v.string(),
+  })
+    .index("by_key", ["kind", "key"])
+    .index("by_user", ["userId"]),
 });

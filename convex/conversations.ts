@@ -50,7 +50,7 @@ export const getUserConversations = query({
         if (convo.lastMessageId) {
           lastMessage = await ctx.db.get(convo.lastMessageId);
         }
-        return { ...convo, members: members.filter(Boolean), lastMessage };
+        return { ...convo, members: members.filter(Boolean).map((m) => m && { ...m, email: "" }), lastMessage };
       })
     );
 
@@ -130,6 +130,6 @@ export const getConversation = query({
     const members = await Promise.all(
       convo.memberIds.map((id) => ctx.db.get(id))
     );
-    return { ...convo, members: members.filter(Boolean) };
+    return { ...convo, members: members.filter(Boolean).map((m) => m && { ...m, email: "" }) };
   },
 });
